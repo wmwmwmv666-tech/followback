@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FollowBack</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FollowBack">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+:root { --bg: #f2f2f7; --fg: #000; --sub: rgba(60,60,67,.6); --card: #fff; --line: rgba(60,60,67,.18); --blue: #007aff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #fff; --sub: rgba(235,235,245,.6); --card: #1c1c1e; --line: rgba(84,84,88,.6); --blue: #0a84ff; } }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; overflow: hidden; -webkit-text-size-adjust: 100%; }
+#wrap { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); bottom: 0; overflow: hidden; }
+#app { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+#setup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px 16px; box-sizing: border-box; }
+.card { width: 100%; max-width: 380px; background: var(--card); border-radius: 18px; padding: 24px 20px; box-sizing: border-box; text-align: center; }
+.card img { width: 64px; height: 64px; border-radius: 15px; }
+h1 { font-size: 22px; margin: 12px 0 6px; letter-spacing: -.3px; }
+p { color: var(--sub); font-size: 15px; margin: 0 0 16px; }
+input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+button { margin-top: 12px; width: 100%; font: inherit; font-weight: 600; font-size: 17px; padding: 13px; border: 0; border-radius: 12px; background: var(--blue); color: #fff; }
+.err { color: #ff3b30; font-size: 14px; margin-top: 10px; min-height: 1em; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="wrap"><iframe id="app" title="FollowBack" hidden allow="clipboard-write; web-share"></iframe></div>
+<div id="setup" hidden>
+  <form class="card" id="form">
+    <img src="apple-touch-icon.png" alt="">
+    <h1>FollowBack</h1>
+    <p>Paste your FollowBack link once. It stays on this device only.</p>
+    <input id="link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…">
+    <button type="submit">Open</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+<script>
+(function () {
+  // Only ever frames a FollowBack (Apps Script) link. The link, including its secret key, lives in this
+  // page's #fragment and on the device; it is never part of these files and never sent to this site.
+  var OK = /^https:\/\/script\.google\.com\/macros\/(?:u\/\d+\/)?s\/[A-Za-z0-9_-]+\/exec\?k=[A-Za-z0-9]+$/;
+  var frame = document.getElementById('app'), crop = 0;
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function fromHash() {
+    var m = location.hash.match(/^#u=(.+)$/);
+    if (!m) return '';
+    try { return decodeURIComponent(m[1]); } catch (e) { return ''; }
+  }
+  function start(url) {
+    put('fb_url', url);
+    document.getElementById('setup').hidden = true;
+    frame.hidden = false;
+    frame.src = url;
+  }
+  // FollowBack reports how tall its own area is; the difference is Google's notice bar above it,
+  // which is moved just out of view. Nothing else is cropped.
+  window.addEventListener('message', function (e) {
+    var host = '';
+    try { host = new URL(e.origin).hostname; } catch (err) { return; }
+    if (!/\.googleusercontent\.com$/.test(host)) return;
+    var d = e.data;
+    if (!d || d.fbLauncher !== 'h' || typeof d.h !== 'number') return;
+    var b = Math.round(frame.getBoundingClientRect().height - d.h);
+    if (b < 0 || b > 240 || Math.abs(b - crop) < 1) return;
+    crop = b;
+    frame.style.top = (-b) + 'px';
+    frame.style.height = 'calc(100% + ' + b + 'px)';
+  });
+  var url = fromHash();
+  if (!OK.test(url)) url = OK.test(get('fb_url')) ? get('fb_url') : '';
+  if (url) { start(url); return; }
+  document.getElementById('setup').hidden = false;
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = document.getElementById('link').value.trim();
+    if (!OK.test(v)) { document.getElementById('err').textContent = 'That isn’t a FollowBack link.'; return; }
+    history.replaceState(null, '', '#u=' + encodeURIComponent(v));
+    start(v);
+  });
+})();
+</script>
+</body>
+</html>
