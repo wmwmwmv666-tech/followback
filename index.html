@@ -13,6 +13,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
 :root { --bg: #f2f2f7; --fg: #000; --sub: rgba(60,60,67,.6); --card: #fff; --line: rgba(60,60,67,.18); --blue: #007aff; }
@@ -89,6 +91,8 @@ button { margin-top: 12px; width: 100%; font: inherit; font-weight: 600; font-si
     frame.style.top = (-b) + 'px';
     frame.style.height = 'calc(100% + ' + b + 'px)';
   });
+  // Keep this page on the device so the Home Screen icon opens without a network round-trip.
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
   var url = fromHash();
   if (!OK.test(url)) url = OK.test(get('fb_url')) ? get('fb_url') : '';
   if (url) { start(url); return; }
