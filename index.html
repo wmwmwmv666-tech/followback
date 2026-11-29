@@ -20,6 +20,9 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; overflow: hidden; -webkit-text-size-adjust: 100%; }
 #wrap { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); bottom: 0; overflow: hidden; }
 #app { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+/* Instant start: last screen shown at once (static, no scripts) until the live app says it's ready. */
+#snap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); z-index: 2; transition: opacity .25s; }
+#snap.gone { opacity: 0; pointer-events: none; }
 #setup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px 16px; box-sizing: border-box; }
 .card { width: 100%; max-width: 380px; background: var(--card); border-radius: 18px; padding: 24px 20px; box-sizing: border-box; text-align: center; }
 .card img { width: 64px; height: 64px; border-radius: 15px; }
@@ -32,7 +35,7 @@ button { margin-top: 12px; width: 100%; font: inherit; font-weight: 600; font-si
 </style>
 </head>
 <body>
-<div id="wrap"><iframe id="app" title="FollowBack" hidden allow="clipboard-write; web-share"></iframe></div>
+<div id="wrap"><iframe id="app" title="FollowBack" hidden allow="clipboard-write; web-share"></iframe><iframe id="snap" title="FollowBack" sandbox hidden aria-hidden="true"></iframe></div>
 <div id="setup" hidden>
   <form class="card" id="form">
     <img src="apple-touch-icon.png" alt="">
@@ -56,9 +59,17 @@ button { margin-top: 12px; width: 100%; font: inherit; font-weight: 600; font-si
     if (!m) return '';
     try { return decodeURIComponent(m[1]); } catch (e) { return ''; }
   }
+  var snap = document.getElementById('snap'), ready = false;
+  function hideSnap() {
+    if (ready) return; ready = true;
+    snap.classList.add('gone');
+    setTimeout(function () { snap.hidden = true; snap.removeAttribute('srcdoc'); }, 300);
+  }
   function start(url) {
     put('fb_url', url);
     document.getElementById('setup').hidden = true;
+    var last = get('fb_snap');
+    if (last) { snap.srcdoc = last; snap.hidden = false; setTimeout(hideSnap, 20000); }
     frame.hidden = false;
     frame.src = url;
   }
@@ -69,6 +80,8 @@ button { margin-top: 12px; width: 100%; font: inherit; font-weight: 600; font-si
     try { host = new URL(e.origin).hostname; } catch (err) { return; }
     if (!/\.googleusercontent\.com$/.test(host)) return;
     var d = e.data;
+    if (d && d.fbLauncher === 'ready') { hideSnap(); return; }
+    if (d && d.fbLauncher === 'snap' && typeof d.html === 'string' && d.html.length < 1500000) { put('fb_snap', d.html); return; }
     if (!d || d.fbLauncher !== 'h' || typeof d.h !== 'number') return;
     var b = Math.round(frame.getBoundingClientRect().height - d.h);
     if (b < 0 || b > 240 || Math.abs(b - crop) < 1) return;
